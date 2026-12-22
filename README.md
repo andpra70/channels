@@ -46,6 +46,7 @@ Tieni i segreti in `.env`. Per una nuova installazione esegui due volte `openssl
 | `TELEGRAM_BOT_TOKEN` | Token fornito da BotFather. Rimane su Bun. |
 | `TELEGRAM_CHAT_ID` | ID numerico della tua chat privata. Rimane su Bun. |
 | `GMAIL_USER`, `GMAIL_APP_PASSWORD` | Indirizzo Gmail e password per le app, necessari per inviare email. |
+| `EMAIL_INTERVAL_MINUTES` | Intervallo minimo tra tentativi di invio email per processo. Predefinito: 5 minuti, minimo: 1 minuto. Il limite è condiviso tra dashboard, widget e script. |
 
 Bun deve essere l’unico processo che chiama `getUpdates`. Ferma eventuali vecchie versioni dell’APK che leggono Telegram direttamente. Un webhook attivo impedisce il polling. Per sospendere la ricezione su Bun imposta `TELEGRAM_RX_ENABLED=false`.
 

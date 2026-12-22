@@ -21,13 +21,26 @@ type Senders = {
   [K in keyof typeof schemas]: (data: z.infer<typeof schemas[K]>) => Promise<K extends "telegram" ? number : void>
 };
 class MissingConfig extends Error {}
+class EmailRateExceeded extends Error {
+  constructor(readonly retryAfter: number) {
+    super("Limite invio email raggiunto. Riprova più tardi.");
+  }
+}
 
 export function providers(env: Record<string,string | undefined>, onTelegramSent?: (text: string) => void): Senders {
+  const emailInterval = Number(env.EMAIL_INTERVAL_MINUTES?.trim() || 5) * 60000;
+  if (!Number.isSafeInteger(emailInterval) || emailInterval < 60000) {
+    throw new Error("EMAIL_INTERVAL_MINUTES richiede un intervallo valido di almeno un minuto");
+  }
+  let nextEmailAt = 0;
   return {
     async email({ to, subject, message }) {
       const user = env.GMAIL_USER;
       const pass = env.GMAIL_APP_PASSWORD?.replace(/\s/g, "");
       if (!user || !pass) throw new MissingConfig("Configura Gmail in .env");
+      const now = performance.now();
+      if (now < nextEmailAt) throw new EmailRateExceeded(Math.ceil((nextEmailAt - now) / 1000));
+      nextEmailAt = now + emailInterval;
       const smtp = nodemailer.createTransport({
         service: "gmail", auth: { user, pass }, connectionTimeout: 15000, socketTimeout: 30000,
       });
@@ -85,6 +98,9 @@ function deliveryRoutes(send: Senders, hub?: Hub) {
 
 const errors: ErrorRequestHandler = (err, req, res, next) => {
   if (res.headersSent || !req.path.startsWith("/api/")) return next(err);
+  if (err instanceof EmailRateExceeded) {
+    return res.set("Retry-After", String(err.retryAfter)).status(429).json({error:err.message});
+  }
   if (err instanceof MissingConfig) return res.status(503).json({error:err.message});
   if (err instanceof GrammyError) {
     const code = err.error_code;
@@ -107,6 +123,7 @@ export function deviceDevApp(hub: Hub, key: string, env: Record<string,string | 
   app.disable("x-powered-by");
   app.use("/channels/api/device", hub.deviceRoutes(key));
   app.use("/channels", widgetRoutes(env, deliveryRoutes(send, hub)));
+  app.use("/channels", errors);
   app.use("/channels", express.static(import.meta.dir + "/../client/public"));
   return app;
 }
