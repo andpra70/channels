@@ -31,6 +31,13 @@
 <label>Messaggio<textarea name="message" maxlength="4096" required>Ciao! Messaggio di prova dal bot di Channels.</textarea></label>
 <button>Invia su Telegram</button><output></output>
 </form>
+<form action="/channels/api/telegram/sms" method="post">
+<h2>SMS</h2>
+<p>Il telefono deve essere online con l’inoltro SMS abilitato. L’invio usa la sua SIM e può comportare costi.</p>
+<label>Telefono<input type="tel" name="to" autocomplete="tel" placeholder="+393331234567" required></label>
+<label>Testo<textarea name="message" maxlength="4075" required></textarea></label>
+<button>Accoda SMS</button><output role="status"></output>
+</form>
 </section>
 <article id="rx">
 <h2>Telegram RX <small id="count">0 / 100</small></h2>

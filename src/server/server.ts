@@ -27,11 +27,16 @@ class EmailRateExceeded extends Error {
   }
 }
 
-export function providers(env: Record<string,string | undefined>, onTelegramSent?: (text: string) => void): Senders {
-  const emailInterval = Number(env.EMAIL_INTERVAL_MINUTES?.trim() || 5) * 60000;
-  if (!Number.isSafeInteger(emailInterval) || emailInterval < 60000) {
-    throw new Error("EMAIL_INTERVAL_MINUTES richiede un intervallo valido di almeno un minuto");
+function sendInterval(env: Record<string,string | undefined>, key: string) {
+  const interval = Number(env[key]?.trim() || 5) * 60000;
+  if (!Number.isSafeInteger(interval) || interval < 60000) {
+    throw new Error(key + " richiede un intervallo valido di almeno un minuto");
   }
+  return interval;
+}
+
+export function providers(env: Record<string,string | undefined>, onTelegramSent?: (text: string) => void): Senders {
+  const emailInterval = sendInterval(env, "EMAIL_INTERVAL_MINUTES");
   let nextEmailAt = 0;
   return {
     async email({ to, subject, message }) {
@@ -90,7 +95,10 @@ function deliveryRoutes(send: Senders, hub?: Hub) {
     const input = sms.safeParse(req.body);
     if (!input.success) return res.status(400).json({error:"Numero o testo SMS non valido"});
     const outcome = await hub.queueSms(input.data.to, input.data.message, send.telegram);
-    if (outcome.status !== undefined) return res.status(outcome.status).json({error:outcome.error});
+    if (outcome.status !== undefined) {
+      if (outcome.retryAfter) res.set("Retry-After", String(outcome.retryAfter));
+      return res.status(outcome.status).json({error:outcome.error});
+    }
     res.status(202).json({ok:true, queued:true, messageId:outcome.id});
   });
   return app;
@@ -185,7 +193,7 @@ if (import.meta.main) {
     await api.sendMessage(owner, text, {reply_parameters:{message_id:id,allow_sending_without_reply:true},
       link_preview_options:{is_disabled:true}});
     receiver.record("sent", text);
-  }, publicBase(process.env.PUBLIC_URL).href);
+  }, publicBase(process.env.PUBLIC_URL).href, sendInterval(process.env, "SMS_INTERVAL_MINUTES"));
   const receiver = new TelegramReceiver(message => hub.receive(message));
   const controller = new AbortController();
   const devHost = process.env.DEV_HOST?.trim();

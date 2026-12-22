@@ -1,8 +1,9 @@
-import { sendEmail, sendTelegram } from "./channels.js";
+import { sendEmail, sendSms, sendTelegram } from "./channels.js";
 
 const senders = {
   "/channels/api/email": sendEmail,
   "/channels/api/telegram": sendTelegram,
+  "/channels/api/telegram/sms": sendSms,
 };
 
 for (const form of document.forms) {
@@ -15,8 +16,10 @@ for (const form of document.forms) {
     result.className = "";
     try {
       const send = senders[form.getAttribute("action")];
-      await send(Object.fromEntries(new FormData(form)));
-      result.value = "Richiesta accettata dal servizio.";
+      const response = await send(Object.fromEntries(new FormData(form)));
+      result.value = response.queued
+        ? "SMS in coda per il telefono. L’esito arriverà su Telegram."
+        : "Richiesta accettata dal servizio.";
     } catch (error) {
       result.value = error.status ? [error.message, ...error.fields].filter(Boolean).join(" · ")
         : "Nessuna conferma dal server.";

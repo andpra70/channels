@@ -34,7 +34,15 @@ export class Hub {
   private jobs: Job[] = [];
   private issued = new Map<number,number>();
   private started = Math.floor(Date.now()/1000);
-  constructor(private owner:string, private reply:Reply, private baseUrl:string) {}
+  private nextSmsAt = 0;
+  constructor(private owner:string, private reply:Reply, private baseUrl:string, private smsInterval = 300000) {}
+
+  private reserveSms() {
+    const now = performance.now();
+    if (now < this.nextSmsAt) return Math.ceil((this.nextSmsAt - now) / 1000);
+    this.nextSmsAt = now + this.smsInterval;
+    return 0;
+  }
 
   private prune() {
     this.jobs = this.jobs.filter(job => Date.now() - job.date * 1000 < 60000);
@@ -64,6 +72,8 @@ export class Hub {
     if (!this.summary().online) return {status:503, error:"Telefono offline"};
     if (!this.latest?.sms) return {status:409, error:"Inoltro SMS disabilitato sul telefono"};
     if (this.jobs.length >= 20) return {status:429, error:"Coda piena"};
+    const retryAfter = this.reserveSms();
+    if (retryAfter) return {status:429, retryAfter, error:"Limite invio SMS raggiunto. Riprova tra " + retryAfter + " s."};
     const text = "sms|" + to + "|" + body;
     // Telegram non rimanda a getUpdates i messaggi pubblicati dal bot.
     const id = await publish({chatId:this.owner, message:text});
@@ -90,6 +100,11 @@ export class Hub {
       if (!online) return this.reply(unavailable, m.message_id);
       if (Date.now() - m.date*1000 >= 60000 || this.jobs.length >= 20)
         return this.reply("Comando scaduto o coda piena", m.message_id);
+      if (m.text !== "readsms") {
+        if (!this.latest?.sms) return this.reply("Inoltro SMS disabilitato sul telefono", m.message_id);
+        const retryAfter = this.reserveSms();
+        if (retryAfter) return this.reply("Limite invio SMS raggiunto. Riprova tra " + retryAfter + " s.", m.message_id);
+      }
       this.enqueue({id:m.message_id, date:m.date, text:m.text});
       return;
     }
