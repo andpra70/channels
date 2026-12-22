@@ -1,0 +1,121 @@
+# Channels
+
+Channels collega un bot Telegram a un telefono Android tramite Bun ed Express. Bun riceve i comandi da una chat privata autorizzata. [Telegram2SMS 2.4](telegram2sms/README.md) contatta Bun ogni 15 secondi, comunica lo stato del telefono e ritira i comandi in coda. La dashboard permette anche di inviare email con Gmail e messaggi Telegram.
+
+## Prova in rete locale
+
+Per provare l’app dal telefono basta la LAN. Collega PC e telefono alla stessa rete fidata. Negli esempi il PC ha l’indirizzo `10.188.180.128`. Se cambia, sostituiscilo con quello attuale.
+
+1. Dalla radice del progetto esegui `bun install`. Se manca `.env`, crealo con `cp .env.example .env`.
+2. Configura le [credenziali](#credenziali) e imposta queste variabili in `.env`. Per fare in modo che il comando Telegram `host` restituisca l’indirizzo di sviluppo, imposta anche `PUBLIC_URL` come nell’esempio.
+
+   ```dotenv
+   PORT=4000
+   DEV_HOST=10.188.180.128
+   PUBLIC_URL=http://10.188.180.128:4000/channels/
+   TELEGRAM_RX_ENABLED=true
+   ```
+
+3. Esegui `bun start`, oppure `bun run dev` per riavviare Bun quando modifichi i sorgenti. Dopo modifiche a `.env` riavvia il processo.
+4. Sul PC apri [la dashboard](http://127.0.0.1:4000/channels/). Sul telefono apri [la pagina di download LAN](http://10.188.180.128:4000/channels/) e installa l’APK.
+5. Nell’app inserisci l’URL `http://10.188.180.128:4000/channels/` e la chiave `DEVICE_TOKEN`. Avvia il servizio e attendi il primo aggiornamento.
+6. Scrivi `status` e `battery` al bot dalla chat autorizzata. Puoi verificare la connessione senza inviare SMS.
+
+**HTTP trasmette chiave e comandi in chiaro.** Usalo solo su una rete di prova fidata. Per l’accesso esterno configura [HTTPS](#pubblicazione-https).
+
+### Quale indirizzo usare
+
+| Indirizzo di esempio | Uso |
+|---|---|
+| `http://127.0.0.1:4000/channels/` | Dashboard e API sul PC. Sul telefono, `127.0.0.1` indica il telefono stesso. |
+| `http://10.188.180.128:4000/channels/` | Download e API del dispositivo tramite `DEV_HOST`. La dashboard e il registro Telegram restano esclusi da questa interfaccia. |
+| `http://10.188.180.128:4001/channels/` | Solo download, se avvii separatamente `bun run apk`. Il terminale mostra l’indirizzo effettivo. |
+| `https://belle.iliadboxos.it/channels/` | Esempio di indirizzo pubblico con proxy HTTPS. |
+
+`DEV_HOST` è l’indirizzo dell’interfaccia di rete del PC su cui Bun ascolta in aggiunta a `127.0.0.1`. Lascialo vuoto per disabilitare l’accesso LAN. `PUBLIC_URL` definisce l’indirizzo restituito da `host` e l’origine autorizzata per la dashboard esterna. Cambiare `DEV_HOST` non modifica la risposta di `host`.
+
+## Credenziali
+
+Tieni i segreti in `.env`. Per una nuova installazione esegui due volte `openssl rand -hex 32` e usa valori distinti per la password amministrativa e la chiave del dispositivo.
+
+| Variabile | Configurazione |
+|---|---|
+| `ADMIN_PASSWORD` | Password HTTP Basic della dashboard e delle API web. Utente `admin`. Impostala prima di pubblicare il server. |
+| `DEVICE_TOKEN` | Chiave Bearer condivisa con l’APK, da 32 a 128 caratteri tra lettere, numeri, trattino e trattino basso. |
+| `TELEGRAM_BOT_TOKEN` | Token fornito da BotFather. Rimane su Bun. |
+| `TELEGRAM_CHAT_ID` | ID numerico della tua chat privata. Rimane su Bun. |
+| `GMAIL_USER`, `GMAIL_APP_PASSWORD` | Indirizzo Gmail e password per le app, necessari per inviare email. |
+
+Bun deve essere l’unico processo che chiama `getUpdates`. Ferma eventuali vecchie versioni dell’APK che leggono Telegram direttamente. Un webhook attivo impedisce il polling. Per sospendere la ricezione su Bun imposta `TELEGRAM_RX_ENABLED=false`.
+
+## Comandi Telegram
+
+Scrivi nella chat privata del bot. I comandi informativi accettano anche il prefisso `/`. Usa `sms` e `readsms` in minuscolo senza prefisso.
+
+| Comando | Risultato |
+|---|---|
+| `help` | Elenco dei comandi |
+| `host` | URL da copiare nell’APK, disponibile anche a telefono scollegato |
+| `status` | Stato del telefono e disponibilità dell’inoltro SMS |
+| `battery` | Percentuale e stato di ricarica |
+| `network` | Tipo di connessione, senza SSID o IP |
+| `sync` | Tempo dall’ultimo contatto e numero di comandi in attesa di conferma |
+| `sms\|telefono\|testo` | Invio dalla SIM predefinita con esito Android. Possono essere applicati costi per ogni segmento. |
+| `readsms` | Richiesta di incollare e condividere manualmente un testo dal telefono |
+
+Bun risponde con `?` ai comandi sconosciuti. Esegue solo i comandi nuovi della chat privata autorizzata. La dashboard mostra gli ultimi 100 messaggi ricevuti dal bot, anche da altre chat.
+
+Dopo 60 secondi senza aggiornamenti il telefono risulta offline. I comandi per il telefono scadono dopo 60 secondi. Il dispositivo salva l’ID prima dell’esecuzione per evitare reinvii. Bun accetta risposte relative ai comandi trasmessi per 15 minuti. Stato, registro RX e coda sono in memoria e si azzerano al riavvio di Bun.
+
+## API e test
+
+Tutti i percorsi partono da `/channels/`. Le richieste POST usano JSON.
+
+| Metodo e percorso | Autenticazione | Dati |
+|---|---|---|
+| POST `api/email` | Basic | `to`, `subject`, `message` |
+| POST `api/telegram` | Basic | `message`, `chatId` facoltativo |
+| POST `api/telegram/sms` | Basic | `to`, `message` per la SIM del telefono |
+| GET `api/telegram/messages` | Basic | Array JSON e header `X-Telegram-Status` |
+| GET `api/status` | Basic | Ultimo stato del telefono |
+| POST `api/device/sync` | Bearer | `battery`, `charging`, `network`, `sms`, `ack` |
+| POST `api/device/reply` | Bearer | `id`, `text` |
+| GET `telegram2sms.apk` | Pubblico | APK firmata per lo sviluppo |
+
+Gli script leggono `PORT` e `ADMIN_PASSWORD` dal progetto ed effettuano **invii reali**. Per cambiare server imposta `BASE_URL` con l’URL completo di un host fidato, incluso `/channels/`.
+
+```sh
+scripts/email.sh prova@example.com "Oggetto" "Ciao"
+scripts/telegram.sh "" "Chat predefinita"
+```
+
+### SMS da terminale
+
+Con il telefono online e l’inoltro SMS abilitato, sostituisci il numero di esempio con il destinatario.
+
+```sh
+scripts/sms.sh +12025550123 "Ciao da Channels"
+```
+
+Bun pubblica numero e testo nella chat privata configurata e accoda il comando per Android. HTTP 202 con `queued: true` indica la presa in carico. L’esito arriva in Telegram come risposta al comando. L’operatore può addebitare ogni segmento SMS. Se il telefono è offline o l’inoltro è disabilitato, la richiesta viene rifiutata. Usa la porta della dashboard o il proxy HTTPS per gli script.
+
+## Test
+
+Per verificare il server con servizi simulati esegui `bun test` e `bun run typecheck`. Per compilare l’APK segui la [guida Android](telegram2sms/README.md#compilazione-e-test).
+
+## Pubblicazione HTTPS
+
+Imposta `PUBLIC_URL=https://belle.iliadboxos.it/channels/` o l’URL del tuo dominio. Configura DNS, certificato e proxy sul server. Esempio Nginx nel virtual host TLS con Bun sullo stesso PC.
+
+```nginx
+location = /channels { return 308 /channels/; }
+location /channels/ {
+    proxy_pass http://127.0.0.1:4000;
+    proxy_set_header Host $host;
+    proxy_set_header Authorization $http_authorization;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+```
+
+Il proxy deve preservare `/channels/` e l’header `Authorization`. Lascia `proxy_pass` senza barra dopo la porta. Se il sito usa HTTPS, inserisci direttamente l’URL HTTPS nell’app perché il client non segue i redirect.
+# channels
