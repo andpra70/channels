@@ -1,0 +1,29 @@
+*{box-sizing:border-box}
+body{margin:auto;width:min(1140px,92%);background:#f4f6fa;color:#192840;font:16px/1.5 system-ui,sans-serif}
+header{display:flex;justify-content:space-between;align-items:center;padding:24px 0;border-bottom:1px solid #dce2eb;font-size:21px}
+small,output{color:#087357;font:600 14px system-ui}
+h1{font-size:clamp(32px,4vw,48px);letter-spacing:-.05em;margin:48px 0 0}
+p{color:#52627a;margin:4px 0 24px}
+section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr));gap:18px;margin:32px 0}
+form{--accent:#ae392c;background:white;border:1px solid #dde4ee;padding:26px;border-radius:20px;display:flex;flex-direction:column;box-shadow:0 6px 16px #21324a06;font-size:14px}
+form:last-child{--accent:#126ab4}
+h2{display:flex;align-items:center;gap:12px;margin:0 0 10px;font-size:24px}
+svg{width:44px;padding:10px;stroke:var(--accent);fill:none;stroke-width:1.6;stroke-linejoin:round;border-radius:13px;background:color-mix(in srgb,var(--accent) 10%,white)}
+label,button{font-weight:600}
+input,textarea,button{width:100%;border-radius:9px;padding:11px 12px;font:400 16px/1.4 system-ui;color:inherit;border:1px solid #cdd6e2;margin:6px 0 18px;outline-color:var(--accent)}
+label:last-of-type{display:flex;flex-direction:column;flex:1}
+textarea{flex:1;min-height:110px;resize:vertical}
+button{border:none;background:var(--accent);color:white;cursor:pointer;font-weight:600;margin-bottom:0}
+button:hover{filter:brightness(.9)}
+button:disabled{opacity:.6}
+output:not(:empty){margin-top:14px}
+.error{color:#ae392c}
+#rx{padding:24px;background:white;border:1px solid #dde4ee;border-radius:20px;margin-bottom:32px}
+#rx h2{justify-content:space-between}
+#rx p{font-size:14px;margin-bottom:12px}
+#rx pre{background:#142238;color:#c1ede3;border-radius:12px;padding:18px;margin:0;max-height:440px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.55 monospace}
+aside{display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding-top:22px;font-size:14px;color:#52627a}
+aside a{background:#126ab4;color:white;font-weight:600;padding:12px 18px;border-radius:10px;text-decoration:none}
+aside a:hover{background:#0d5089}
+#device{margin-top:24px;padding:22px;border:1px solid #dce2eb;border-radius:16px;background:white}
+#device p{margin:6px 0 12px}

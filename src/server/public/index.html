@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="it">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Channels · Invio di prova</title>
+<link rel="stylesheet" href="/channels/style.css">
+<script defer src="/channels/app.js"></script>
+<header><strong>◩ Channels</strong><small>Centrale Bun</small></header>
+<aside><a href="/channels/telegram2sms.apk" download>↓ Scarica Telegram2SMS (.apk)</a> Android 8 o successivo</aside>
+<main>
+<article id="device">
+<h2>Dispositivo Android</h2>
+<p id="deviceState" role="status">Connessione in corso…</p>
+<small>Comandi Telegram · status · battery · network · sync · host · help</small>
+</article>
+<h1>Invia un messaggio</h1>
+<p>Gli invii sono reali. Sostituisci i dati di esempio con quelli del destinatario.</p>
+<section>
+<form action="/channels/api/email" method="post">
+<h2><svg viewBox="0 0 24 24"><path d="M2 5h20v14H2zM2 5l10 8L22 5"/></svg>Email</h2>
+<p>Gmail · Account configurato nel server</p>
+<label>Destinatario<input type="email" name="to" value="prova@example.com" required></label>
+<label>Oggetto<input name="subject" value="Prova da Channels" required maxlength="200"></label>
+<label>Messaggio<textarea name="message" required maxlength="10000">Ciao! Questa è una mail di prova.</textarea></label>
+<button>Invia email</button><output></output>
+</form>
+<form action="/channels/api/telegram" method="post">
+<h2><svg viewBox="0 0 24 24"><path d="M2 10L22 3l-5 18-6-5-4 3v-6zM7 13L18 7l-7 9"/></svg>Telegram</h2>
+<p>Per una chat privata usa l’ID numerico dopo /start. Lascia vuoto per la chat predefinita.</p>
+<label>ID chat o @canale<input name="chatId" placeholder="Es. -1001234567890"></label>
+<label>Messaggio<textarea name="message" maxlength="4096" required>Ciao! Messaggio di prova dal bot di Channels.</textarea></label>
+<button>Invia su Telegram</button><output></output>
+</form>
+</section>
+<article id="rx">
+<h2>Telegram RX <small id="count">0 / 100</small></h2>
+<p id="status" role="status">Connessione in corso…</p>
+<pre tabindex="0" aria-label="Messaggi Telegram ricevuti in JSON">[]</pre>
+</article>
+</main>
+</html>

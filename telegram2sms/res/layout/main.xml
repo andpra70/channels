@@ -1,0 +1,27 @@
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true" android:background="#F3F7FC">
+    <LinearLayout android:orientation="vertical" android:padding="24dp" android:layout_width="match_parent" android:layout_height="wrap_content">
+        <TextView android:text="Telegram → SMS" android:textStyle="bold" android:textSize="28sp" android:textColor="#132942" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+        <TextView android:text="Invio automatico dalla SIM predefinita. Il tuo operatore può addebitare ogni segmento SMS." android:textSize="16sp" android:layout_marginTop="12dp" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+        <EditText android:id="@+id/server" android:hint="URL HTTP o HTTPS di Channels" android:inputType="textUri" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+        <EditText android:id="@+id/token" android:hint="Chiave dispositivo (DEVICE_TOKEN)" android:inputType="textPassword" android:importantForAutofill="no" android:saveEnabled="false" android:layout_marginTop="24dp" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+        <TextView android:text="Scrivi al bot dopo aver avviato il servizio" android:layout_marginTop="20dp" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+        <TextView android:text="sms|+393331234567|Ciao" android:fontFamily="monospace" android:textColor="#075C88" android:paddingVertical="12dp" android:textSize="16sp" android:textIsSelectable="true" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+        <Button android:id="@+id/enableSms" android:text="Richiedi permesso SMS" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+        <Button android:id="@+id/shareInbox" android:text="readsms · Incolla testo per Telegram" android:visibility="gone" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+        <Button android:id="@+id/settings" android:text="Autorizzazioni app" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+        <Button android:id="@+id/start" android:text="Avvia Telegram" android:backgroundTint="#086680" android:textColor="#FFFFFF" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+        <Button android:id="@+id/stop" android:text="Ferma servizio" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+        <TextView android:id="@+id/status" android:textSize="16sp" android:textColor="#132942" android:layout_marginTop="16dp" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+        <TextView android:text="Diagnostica · v2.4" android:textStyle="bold" android:textSize="20sp" android:textColor="#132942" android:layout_marginTop="14dp" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+        <LinearLayout android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content">
+            <Button android:id="@+id/copy" android:text="Copia log" android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+            <Button android:id="@+id/expand" android:text="Espandi" android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+            <Button android:id="@+id/reset" android:text="Svuota" android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+        </LinearLayout>
+        <TextView android:id="@+id/diagnostics" android:fontFamily="monospace" android:background="#102737" android:textColor="#B6F4DB" android:padding="12dp" android:textSize="13sp" android:maxLines="12" android:saveEnabled="false" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+        <TextView android:text="Telegram RX · Ultimi 100" android:textStyle="bold" android:textSize="20sp" android:textColor="#132942" android:layout_marginTop="24dp" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+        <Button android:id="@+id/clear" android:text="Svuota registro" android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+        <TextView android:id="@+id/messages" android:fontFamily="monospace" android:background="#132942" android:textColor="#EDF8FF" android:padding="14dp" android:textSize="14sp" android:saveEnabled="false" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+    </LinearLayout>
+</ScrollView>
