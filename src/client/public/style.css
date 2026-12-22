@@ -21,7 +21,10 @@ output:not(:empty){margin-top:14px}
 #rx{padding:24px;background:white;border:1px solid #dde4ee;border-radius:20px;margin-bottom:32px}
 #rx h2{justify-content:space-between}
 #rx p{font-size:14px;margin-bottom:12px}
-#rx pre{background:#142238;color:#c1ede3;border-radius:12px;padding:18px;margin:0;max-height:440px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.55 monospace}
+#rx .messages{display:grid;gap:8px;list-style:none;padding:0;margin:0;max-height:440px;overflow:auto}
+#rx li{padding:10px 14px;border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere}
+#rx .sent{background:#d9f5df;color:#14532d}
+#rx .received{background:#fff2bd;color:#624600}
 aside{display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding-top:22px;font-size:14px;color:#52627a}
 aside a{background:#126ab4;color:white;font-weight:600;padding:12px 18px;border-radius:10px;text-decoration:none}
 aside a:hover{background:#0d5089}

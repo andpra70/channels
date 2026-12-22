@@ -22,7 +22,7 @@ type Senders = {
 };
 class MissingConfig extends Error {}
 
-export function providers(env: Record<string,string | undefined>): Senders {
+export function providers(env: Record<string,string | undefined>, onTelegramSent?: (text: string) => void): Senders {
   return {
     async email({ to, subject, message }) {
       const user = env.GMAIL_USER;
@@ -41,7 +41,9 @@ export function providers(env: Record<string,string | undefined>): Senders {
       if (target.startsWith("@") && (await api.getChat(target)).type === "private") {
         throw new MissingConfig("Usa l’ID numerico della chat privata dopo /start. @nome è per gruppi e canali.");
       }
-      return (await api.sendMessage(target, message)).message_id;
+      const sent = await api.sendMessage(target, message);
+      onTelegramSent?.(message);
+      return sent.message_id;
     },
   };
 }
@@ -100,11 +102,11 @@ const errors: ErrorRequestHandler = (err, req, res, next) => {
   res.status(502).json({error:"Invio non confermato. Verifica destinatario, credenziali e quota."});
 };
 
-export function deviceDevApp(hub: Hub, key: string, env: Record<string,string | undefined> = {}) {
+export function deviceDevApp(hub: Hub, key: string, env: Record<string,string | undefined> = {}, send = providers(env)) {
   const app = express();
   app.disable("x-powered-by");
   app.use("/channels/api/device", hub.deviceRoutes(key));
-  app.use("/channels", widgetRoutes(env, deliveryRoutes(providers(env), hub)));
+  app.use("/channels", widgetRoutes(env, deliveryRoutes(send, hub)));
   app.use("/channels", express.static(import.meta.dir + "/../client/public"));
   return app;
 }
@@ -147,6 +149,9 @@ export function createApp(send: Senders, receiver = new TelegramReceiver(), hub?
       .set("X-Telegram-Status", receiver.status)
       .json(receiver.messages);
   });
+  app.get("/api/telegram/history", (_req, res) => {
+    res.set("Cache-Control", "no-store").set("X-Telegram-Status", receiver.status).json(receiver.history);
+  });
   app.use(delivery);
   app.use(errors);
   return root;
@@ -162,6 +167,7 @@ if (import.meta.main) {
     if (!api) throw new MissingConfig("Configura Telegram");
     await api.sendMessage(owner, text, {reply_parameters:{message_id:id,allow_sending_without_reply:true},
       link_preview_options:{is_disabled:true}});
+    receiver.record("sent", text);
   }, publicBase(process.env.PUBLIC_URL).href);
   const receiver = new TelegramReceiver(message => hub.receive(message));
   const controller = new AbortController();
@@ -172,13 +178,15 @@ if (import.meta.main) {
   console.log("  porta: " + port);
   console.log("  dev host: " + (devHost || "disabilitato"));
   console.log("  public url: " + publicUrl);
-  const server = createApp(providers(process.env), receiver, hub, process.env).listen(port, host, error => {
+  const recordSent = (text: string) => receiver.record("sent", text);
+  const send = providers(process.env, recordSent);
+  const server = createApp(send, receiver, hub, process.env).listen(port, host, error => {
     if (error) throw error;
     console.log("http://" + host + ":" + port + "/channels/");
     if (token && process.env.TELEGRAM_RX_ENABLED !== "false") void receiver.start(token, controller.signal);
   });
   if (devHost) {
-    const dev = deviceDevApp(hub, process.env.DEVICE_TOKEN || "", process.env).listen(port, devHost, error => {
+    const dev = deviceDevApp(hub, process.env.DEVICE_TOKEN || "", process.env, send).listen(port, devHost, error => {
       if (error) console.warn("Interfaccia di sviluppo non disponibile, verifica DEV_HOST", error.message);
       else console.log("Android dev: http://" + devHost + ":" + port + "/channels/");
     });

@@ -5,6 +5,11 @@ import { setTimeout as delay } from "node:timers/promises";
 export class TelegramReceiver {
   constructor(private onMessage?: (m: Message) => Promise<void>) {}
   readonly messages: Message[] = [];
+  readonly history: { direction: "sent" | "received"; text: string }[] = [];
+  record(direction: "sent" | "received", text: string) {
+    this.history.push({direction, text});
+    if (this.history.length > 100) this.history.shift();
+  }
   status = "disabled";
   private offset = 0;
 
@@ -18,6 +23,8 @@ export class TelegramReceiver {
       const message = update.message ?? update.channel_post;
       if (message) {
         this.messages.push(message);
+        const text = message.text ?? message.caption;
+        if (text) this.record("received", text);
         if (this.onMessage) await this.onMessage(message).catch(() => console.warn("Risposta bot non riuscita"));
       }
     }

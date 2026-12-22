@@ -48,7 +48,7 @@ test("Centrale Bun · autorizzazione, comandi e conferma della coda", async () =
     expect(await (await post("sync",data)).json()).toEqual({result:[]});
     const commands=["/status","battery","network","sync","help","unknown","sms|+12025550123|test","readsms"];
     await receiver.poll({getUpdates:async()=>commands.map((text,i)=>({update_id:i+1,message:message(text,i+1)}))},new AbortController().signal);
-    expect(replies).toEqual(["Telefono online · SMS abilitati","76% · in carica","Rete · Wi-Fi",
+    expect(replies).toEqual([expect.stringMatching(/^Telefono online · SMS abilitati\nUltimo contatto \d+ s fa$/),"76% · in carica","Rete · Wi-Fi",
       expect.stringContaining("Ultimo contatto"),expect.stringContaining("battery"),"?"]);
     const jobs=await (await post("sync",data)).json();
     expect(jobs).toMatchObject({result:[{id:7,text:commands[6]},{id:8,text:"readsms"}]});

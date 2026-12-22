@@ -46,9 +46,10 @@ export class Hub {
     const d = this.latest;
     const age = d ? Math.floor((Date.now() - d.at) / 1000) : null;
     const online = age !== null && age < 60 && d?.network !== "Offline";
-    const sync = d ? "Ultimo contatto " + age + " s fa · in coda " + this.jobs.length : "Nessun contatto dal telefono";
+    const lastContact = d ? "Ultimo contatto " + age + " s fa" : "Nessun contatto dal telefono";
+    const sync = d ? lastContact + " · in coda " + this.jobs.length : lastContact;
     const status = !d ? sync : online ? "Telefono online · " + (d.sms ? "SMS abilitati" : "solo ricezione") : "Telefono offline";
-    return {online, status, sync, battery:d?.battery, charging:d?.charging, network:d?.network, lastSeen:d?.at};
+    return {online, status, sync, lastContact, battery:d?.battery, charging:d?.charging, network:d?.network, lastSeen:d?.at};
   }
 
   private enqueue(job: Job) {
@@ -75,10 +76,11 @@ export class Hub {
   async receive(m: Message) {
     if (!this.owner || m.chat.type !== "private" || String(m.chat.id) !== this.owner ||
         String(m.from?.id) !== this.owner || m.from?.is_bot || m.date < this.started || !m.text) return;
-    const {online,status,sync,battery,charging,network} = this.summary();
-    const unavailable = status + "\n" + sync;
+    const {online,status,sync,lastContact,lastSeen,battery,charging,network} = this.summary();
+    const unavailable = lastSeen === undefined ? status : status + "\n" + sync;
     const commands: Record<string,string> = {
-      status, sync, help, start: help, host: this.baseUrl,
+      status: lastSeen === undefined ? status : status + "\n" + lastContact,
+      sync, help, start: help, host: this.baseUrl,
       battery: online ? (battery === -1 ? "Batteria non disponibile" : battery + "% · " + (charging ? "in carica" : "non in carica")) : unavailable,
       network: online ? "Rete · " + network : unavailable,
     };

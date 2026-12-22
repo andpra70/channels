@@ -35,17 +35,26 @@ const states = {
   unauthorized: "Controlla il token del bot e riavvia il server.",
   retry: "Telegram non raggiungibile. Nuovo tentativo automatico…",
 };
-const log = document.querySelector("#rx pre");
+const log = document.querySelector("#rx .messages");
 const statusLine = document.querySelector("#rx #status");
+let renderedHistory = "";
 async function refreshMessages() {
   try {
-    const response = await fetch("/channels/api/telegram/messages", {signal: AbortSignal.timeout(8000)});
+    const response = await fetch("/channels/api/telegram/history", {signal: AbortSignal.timeout(8000)});
     if (!response.ok) throw new Error();
     const messages = await response.json();
-    const json = JSON.stringify(messages, null, 2);
-    if (json !== log.textContent) {
+    const json = JSON.stringify(messages);
+    if (json !== renderedHistory) {
       const follow = log.scrollHeight - log.clientHeight - log.scrollTop < 10;
-      log.textContent = json;
+      log.replaceChildren(...messages.map(({direction, text}) => {
+        const row = document.createElement("li");
+        const sent = direction === "sent";
+        row.className = sent ? "sent" : "received";
+        row.textContent = text;
+        row.setAttribute("aria-label", (sent ? "Inviato: " : "Ricevuto: ") + text);
+        return row;
+      }));
+      renderedHistory = json;
       if (follow) log.scrollTop = log.scrollHeight;
       document.querySelector("#count").textContent = messages.length + " / 100";
     }
