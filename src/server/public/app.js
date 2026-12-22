@@ -1,3 +1,10 @@
+import { sendEmail, sendTelegram } from "./channels.js";
+
+const senders = {
+  "/channels/api/email": sendEmail,
+  "/channels/api/telegram": sendTelegram,
+};
+
 for (const form of document.forms) {
   form.onsubmit = async event => {
     event.preventDefault();
@@ -7,17 +14,12 @@ for (const form of document.forms) {
     result.value = "Invio in corso…";
     result.className = "";
     try {
-      const response = await fetch(form.action, {
-        method: "POST",
-        headers: {"Content-Type": "application/json"},
-        body: JSON.stringify(Object.fromEntries(new FormData(form))),
-      });
-      const data = await response.json();
-      result.value = data.ok ? "Richiesta accettata dal servizio." :
-        [data.error, ...(data.fields || [])].filter(Boolean).join(" · ");
-      if (!data.ok) result.className = "error";
-    } catch {
-      result.value = "Nessuna conferma dal server.";
+      const send = senders[form.getAttribute("action")];
+      await send(Object.fromEntries(new FormData(form)));
+      result.value = "Richiesta accettata dal servizio.";
+    } catch (error) {
+      result.value = error.status ? [error.message, ...error.fields].filter(Boolean).join(" · ")
+        : "Nessuna conferma dal server.";
       result.className = "error";
     } finally {
       button.disabled = false;

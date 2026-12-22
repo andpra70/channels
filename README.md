@@ -28,7 +28,7 @@ Per provare l’app dal telefono basta la LAN. Collega PC e telefono alla stessa
 | Indirizzo di esempio | Uso |
 |---|---|
 | `http://127.0.0.1:4000/channels/` | Dashboard e API sul PC. Sul telefono, `127.0.0.1` indica il telefono stesso. |
-| `http://10.188.180.128:4000/channels/` | Download e API del dispositivo tramite `DEV_HOST`. La dashboard e il registro Telegram restano esclusi da questa interfaccia. |
+| `http://10.188.180.128:4000/channels/` | Download, widget e API del dispositivo tramite `DEV_HOST`. La dashboard e il registro Telegram restano esclusi da questa interfaccia. |
 | `http://10.188.180.128:4001/channels/` | Solo download, se avvii separatamente `bun run apk`. Il terminale mostra l’indirizzo effettivo. |
 | `https://belle.iliadboxos.it/channels/` | Esempio di indirizzo pubblico con proxy HTTPS. |
 
@@ -42,6 +42,8 @@ Tieni i segreti in `.env`. Per una nuova installazione esegui due volte `openssl
 |---|---|
 | `ADMIN_PASSWORD` | Password HTTP Basic della dashboard e delle API web. Utente `admin`. Impostala prima di pubblicare il server. |
 | `DEVICE_TOKEN` | Chiave Bearer condivisa con l’APK, da 32 a 128 caratteri tra lettere, numeri, trattino e trattino basso. |
+| `WIDGET_TOKEN` | Chiave Bearer separata per i tre invii. Generala con `openssl rand -hex 32`. Se assente o più corta di 32 caratteri, gli invii con il widget esterno sono disabilitati. |
+| `WIDGET_ORIGINS` | Origini browser autorizzate, separate da virgole, ad esempio `https://app.example.org,http://localhost:5173`. Senza elenco sono ammesse tutte le origini HTTP(S) con token valido. |
 | `TELEGRAM_BOT_TOKEN` | Token fornito da BotFather. Rimane su Bun. |
 | `TELEGRAM_CHAT_ID` | ID numerico della tua chat privata. Rimane su Bun. |
 | `GMAIL_USER`, `GMAIL_APP_PASSWORD` | Indirizzo Gmail e password per le app, necessari per inviare email. |
@@ -67,19 +69,72 @@ Bun risponde con `?` ai comandi sconosciuti. Esegue solo i comandi nuovi della c
 
 Dopo 60 secondi senza aggiornamenti il telefono risulta offline. I comandi per il telefono scadono dopo 60 secondi. Il dispositivo salva l’ID prima dell’esecuzione per evitare reinvii. Bun accetta risposte relative ai comandi trasmessi per 15 minuti. Stato, registro RX e coda sono in memoria e si azzerano al riavvio di Bun.
 
+## Widget JavaScript per altri siti
+
+Il modulo ES è pubblico in `/channels/channels.js`. Puoi anche scaricarlo dalla dashboard. Importandolo direttamente da Channels, le funzioni usano l’origine del modulo, inclusa la porta. Sostituisci il dominio con quello della tua installazione.
+
+Esempio per un operatore autorizzato che inserisce la chiave durante la sessione. Il pulsante invia un messaggio reale alla chat predefinita.
+
+```html
+<input id="key" type="password" placeholder="Chiave widget" autocomplete="off">
+<button id="send" type="button">Invia su Telegram</button>
+<output id="result"></output>
+<script type="module">
+  import { createChannels } from "https://belle.iliadboxos.it/channels/channels.js";
+
+  const button = document.querySelector("#send");
+  const result = document.querySelector("#result");
+  button.onclick = async () => {
+    const token = document.querySelector("#key").value.trim();
+    if (!token) return;
+    button.disabled = true;
+    try {
+      const channels = createChannels({ token });
+      await channels.sendTelegram({ message: "Prova da un altro sito" });
+      result.value = "Messaggio accettato";
+    } catch (error) {
+      result.value = error.message;
+    } finally {
+      button.disabled = false;
+    }
+  };
+</script>
+```
+
+Per una copia locale del modulo, passa `host` esplicitamente. Puoi importare le tre funzioni singolarmente oppure usare i metodi omonimi di `createChannels({ host, token })`.
+
+```js
+import { sendEmail, sendTelegram, sendSms } from "./channels.js";
+
+async function esempi(token) {
+  const options = { host: "https://belle.iliadboxos.it", token };
+  await sendEmail({ to: "prova@example.com", subject: "Prova", message: "Ciao" }, options);
+  await sendTelegram({ message: "Ciao" }, options);
+  const sms = await sendSms({ to: "+12025550123", message: "Ciao" }, options);
+  console.log(sms.queued, sms.messageId);
+}
+```
+
+Tutte le funzioni restituiscono una Promise con la risposta JSON. Per gli errori HTTP puoi leggere `error.status`, `error.message` e `error.fields`. Per cancellare la richiesta passa `signal` nelle opzioni. Un SMS accodato può ancora essere inviato dopo la cancellazione.
+
+**Non incorporare chiavi nel codice pubblico.** Per siti aperti ai visitatori usa un backend che autorizzi gli invii, conservi `WIDGET_TOKEN` lato server e imponga limiti ai destinatari. Chiunque conosca la chiave può effettuare invii, anche SMS a pagamento. CORS limita il browser e non sostituisce l’autenticazione. Il token del widget non concede accesso alla dashboard, al registro RX o alla sincronizzazione del dispositivo.
+
+Le chiamate da un sito HTTPS richiedono un endpoint HTTPS. Il proxy deve inoltrare anche le richieste `OPTIONS`. Nella LAN di sviluppo il modulo è disponibile sulla porta di Bun, ad esempio `http://10.188.180.128:4000/channels/channels.js`.
+
 ## API e test
 
 Tutti i percorsi partono da `/channels/`. Le richieste POST usano JSON.
 
 | Metodo e percorso | Autenticazione | Dati |
 |---|---|---|
-| POST `api/email` | Basic | `to`, `subject`, `message` |
-| POST `api/telegram` | Basic | `message`, `chatId` facoltativo |
-| POST `api/telegram/sms` | Basic | `to`, `message` per la SIM del telefono |
+| POST `api/email` | Basic o Bearer widget | `to`, `subject`, `message` |
+| POST `api/telegram` | Basic o Bearer widget | `message`, `chatId` facoltativo |
+| POST `api/telegram/sms` | Basic o Bearer widget | `to`, `message` per la SIM del telefono |
 | GET `api/telegram/messages` | Basic | Array JSON e header `X-Telegram-Status` |
 | GET `api/status` | Basic | Ultimo stato del telefono |
 | POST `api/device/sync` | Bearer | `battery`, `charging`, `network`, `sms`, `ack` |
 | POST `api/device/reply` | Bearer | `id`, `text` |
+| GET `channels.js` | Pubblico | Modulo ES per gli invii |
 | GET `telegram2sms.apk` | Pubblico | APK firmata per lo sviluppo |
 
 Gli script leggono `PORT` e `ADMIN_PASSWORD` dal progetto ed effettuano **invii reali**. Per cambiare server imposta `BASE_URL` con l’URL completo di un host fidato, incluso `/channels/`.

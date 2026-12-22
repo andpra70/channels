@@ -1,3 +1,4 @@
+import { widgetRoutes } from "./widget";
 import { downloadApp } from "./download";
 import { Hub, matches } from "./hub";
 import { TelegramReceiver } from "./receiver";
@@ -53,10 +54,57 @@ export function publicBase(value?: string) {
   return new URL("/channels/", url);
 }
 
-export function deviceDevApp(hub: Hub, key: string) {
+function deliveryRoutes(send: Senders, hub?: Hub) {
+  const app = express.Router();
+  app.use("/api", rateLimit({windowMs: 60000, limit: 15, message: {error:"Attendi un minuto"}}),
+    express.json({limit: "64kb"}));
+
+  function register<T>(path: string, schema: z.ZodType<T>, deliver: (input:T) => Promise<unknown>) {
+    app.post("/api/" + path, async (req, res) => {
+      if (!req.is("application/json")) return res.status(415).json({error:"Usa application/json"});
+      const parsed = schema.safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({error: "Controlla i campi", fields: parsed.error.issues.map(i => i.path.join("."))});
+      await deliver(parsed.data);
+      res.json({ok:true});
+    });
+  }
+  register("email", schemas.email, send.email);
+  register("telegram", schemas.telegram, send.telegram);
+  if (hub) app.post("/api/telegram/sms", async (req, res) => {
+    if (!req.is("application/json")) return res.status(415).json({error:"Usa application/json"});
+    const input = sms.safeParse(req.body);
+    if (!input.success) return res.status(400).json({error:"Numero o testo SMS non valido"});
+    const outcome = await hub.queueSms(input.data.to, input.data.message, send.telegram);
+    if (outcome.status !== undefined) return res.status(outcome.status).json({error:outcome.error});
+    res.status(202).json({ok:true, queued:true, messageId:outcome.id});
+  });
+  return app;
+}
+
+const errors: ErrorRequestHandler = (err, _req, res, _next) => {
+  if (err instanceof MissingConfig) return res.status(503).json({error:err.message});
+  if (err instanceof GrammyError) {
+    const code = err.error_code;
+    const error = code === 401 ? "Telegram ha rifiutato il token del bot."
+      : /bot.*bot/i.test(err.description) ? "Il destinatario è un bot. Inserisci l’ID della chat privata."
+      : code === 403 ? "Il bot non può scrivere nella chat. Verifica blocchi e permessi."
+      : code === 429 ? "Limite Telegram raggiunto. Riprova più tardi."
+      : /chat not found/i.test(err.description) ? "Chat non trovata. Invia /start al bot e usa l’ID numerico della chat privata."
+      : `Telegram ha rifiutato la richiesta (codice ${code}).`;
+    return res.status(502).json({error});
+  }
+  if (err instanceof HttpError) return res.status(502).json({error:"Connessione a Telegram non riuscita."});
+  if (err.type === "entity.parse.failed") return res.status(400).json({error:"JSON non valido"});
+  if (err.type === "entity.too.large") return res.status(413).json({error:"Richiesta troppo grande"});
+  res.status(502).json({error:"Invio non confermato. Verifica destinatario, credenziali e quota."});
+};
+
+export function deviceDevApp(hub: Hub, key: string, env: Record<string,string | undefined> = {}) {
   const app = express();
   app.disable("x-powered-by");
   app.use("/channels/api/device", hub.deviceRoutes(key));
+  app.use("/channels", widgetRoutes(env, deliveryRoutes(providers(env), hub)));
+  app.use(errors);
   app.use(downloadApp());
   return app;
 }
@@ -69,6 +117,8 @@ export function createApp(send: Senders, receiver = new TelegramReceiver(), hub?
   root.get("/", (_req, res) => res.redirect("/channels/"));
   root.get(/^\/channels$/, (_req, res) => res.redirect("/channels/"));
   root.use("/channels", app);
+  const delivery = deliveryRoutes(send, hub);
+  app.use(widgetRoutes(env, delivery));
   const external = publicBase(env.PUBLIC_URL);
   app.use((req, res, next) => {
     const local = ["localhost", "127.0.0.1"].includes(req.hostname);
@@ -97,45 +147,7 @@ export function createApp(send: Senders, receiver = new TelegramReceiver(), hub?
       .set("X-Telegram-Status", receiver.status)
       .json(receiver.messages);
   });
-  app.use("/api", rateLimit({windowMs: 60000, limit: 15, message: {error:"Attendi un minuto"}}),
-    express.json({limit: "64kb"}));
-
-  function register<T>(path: string, schema: z.ZodType<T>, deliver: (input:T) => Promise<unknown>) {
-    app.post("/api/" + path, async (req, res) => {
-      if (!req.is("application/json")) return res.status(415).json({error:"Usa application/json"});
-      const parsed = schema.safeParse(req.body);
-      if (!parsed.success) return res.status(400).json({error: "Controlla i campi", fields: parsed.error.issues.map(i => i.path.join("."))});
-      await deliver(parsed.data);
-      res.json({ok:true});
-    });
-  }
-  register("email", schemas.email, send.email);
-  register("telegram", schemas.telegram, send.telegram);
-  if (hub) app.post("/api/telegram/sms", async (req, res) => {
-    if (!req.is("application/json")) return res.status(415).json({error:"Usa application/json"});
-    const input = sms.safeParse(req.body);
-    if (!input.success) return res.status(400).json({error:"Numero o testo SMS non valido"});
-    const outcome = await hub.queueSms(input.data.to, input.data.message, send.telegram);
-    if (outcome.status !== undefined) return res.status(outcome.status).json({error:outcome.error});
-    res.status(202).json({ok:true, queued:true, messageId:outcome.id});
-  });
-  const errors: ErrorRequestHandler = (err, _req, res, _next) => {
-    if (err instanceof MissingConfig) return res.status(503).json({error:err.message});
-    if (err instanceof GrammyError) {
-      const code = err.error_code;
-      const error = code === 401 ? "Telegram ha rifiutato il token del bot."
-        : /bot.*bot/i.test(err.description) ? "Il destinatario è un bot. Inserisci l’ID della chat privata."
-        : code === 403 ? "Il bot non può scrivere nella chat. Verifica blocchi e permessi."
-        : code === 429 ? "Limite Telegram raggiunto. Riprova più tardi."
-        : /chat not found/i.test(err.description) ? "Chat non trovata. Invia /start al bot e usa l’ID numerico della chat privata."
-        : `Telegram ha rifiutato la richiesta (codice ${code}).`;
-      return res.status(502).json({error});
-    }
-    if (err instanceof HttpError) return res.status(502).json({error:"Connessione a Telegram non riuscita."});
-    if (err.type === "entity.parse.failed") return res.status(400).json({error:"JSON non valido"});
-    if (err.type === "entity.too.large") return res.status(413).json({error:"Richiesta troppo grande"});
-    res.status(502).json({error:"Invio non confermato. Verifica destinatario, credenziali e quota."});
-  };
+  app.use(delivery);
   app.use(errors);
   return root;
 }
@@ -159,7 +171,7 @@ if (import.meta.main) {
   });
   const devHost = process.env.DEV_HOST?.trim();
   if (devHost) {
-    const dev = deviceDevApp(hub, process.env.DEVICE_TOKEN || "").listen(port, devHost, error => {
+    const dev = deviceDevApp(hub, process.env.DEVICE_TOKEN || "", process.env).listen(port, devHost, error => {
       if (error) console.warn("Interfaccia di sviluppo non disponibile, verifica DEV_HOST", error.message);
       else console.log("Android dev: http://" + devHost + ":" + port + "/channels/");
     });
