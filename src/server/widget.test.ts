@@ -26,7 +26,7 @@ test("widget pubblico, CORS e invii con autorizzazione limitata", async () => {
     expect(script.headers.get("access-control-allow-origin")).toBe("*");
     const js = await script.text();
     expect(js).not.toContain(token);
-    const widget = await import("./public/" + "channels.js");
+    const widget = await import("../client/public/" + "channels.js");
     for (const route of ["email","telegram","telegram/sms"]) {
       const preflight = await fetch(base+route, {method:"OPTIONS",headers:{
         origin, "Access-Control-Request-Method":"POST", "Access-Control-Request-Headers":"authorization,content-type",

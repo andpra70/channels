@@ -1,4 +1,5 @@
 import express from "express";
+import { resolve } from "node:path";
 import { matches } from "./hub";
 
 const paths = ["/api/email", "/api/telegram", "/api/telegram/sms"];
@@ -12,7 +13,7 @@ export function widgetRoutes(env: Record<string, string | undefined>, delivery: 
     res.set("Access-Control-Allow-Origin", "*")
       .set("X-Content-Type-Options", "nosniff")
       .type("application/javascript")
-      .sendFile(import.meta.dir + "/public/channels.js");
+      .sendFile(resolve(import.meta.dir, "../client/public/channels.js"));
   });
 
   widget.all(paths, (req, res, next) => {

@@ -3,7 +3,8 @@ import type { Update } from "grammy/types";
 import { GrammyError } from "grammy";
 import { test, expect, afterAll } from "bun:test";
 import { once } from "node:events";
-import { createApp, providers } from "./server";
+import { createApp, deviceDevApp, providers } from "./server";
+import { Hub } from "./hub";
 
 const calls: unknown[] = [];
 const receiver = new TelegramReceiver();
@@ -93,8 +94,8 @@ test("RX conserva gli ultimi 100 messaggi in ordine e ignora duplicati", async (
 });
 
 test("download Android isolato dalle API", async () => {
-  const { downloadApp } = await import("./download");
-  const lan = downloadApp().listen(0, "127.0.0.1");
+  const hub = new Hub("42", async () => {}, "http://localhost/channels/");
+  const lan = deviceDevApp(hub, "").listen(0, "127.0.0.1");
   try {
     if (!lan.listening) await once(lan,"listening");
     const addr = lan.address();
@@ -104,7 +105,7 @@ test("download Android isolato dalle API", async () => {
       expect(await (await fetch(origin)).text()).toContain('href="/channels/telegram2sms.apk"');
       const apk = await fetch(origin + "/telegram2sms.apk");
       expect(apk.headers.get("content-type")).toContain("application/vnd.android.package-archive");
-      expect(await apk.arrayBuffer()).toEqual(await Bun.file("telegram2sms/telegram2sms.apk").arrayBuffer());
+      expect(await apk.arrayBuffer()).toEqual(await Bun.file("src/client/public/telegram2sms.apk").arrayBuffer());
     }
     for (const path of ["/api/telegram/messages", "/.env", "/debug.jks"]) {
       expect((await fetch(base + path)).status).toBe(404);

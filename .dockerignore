@@ -1,0 +1,12 @@
+**
+!package.json
+!bun.lock
+!src/
+!src/server/
+!src/server/*.ts
+src/server/*.test.ts
+!src/client/
+!src/client/public/
+!src/client/public/**
+!telegram2sms/
+!telegram2sms/telegram2sms.apk

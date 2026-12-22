@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "apk": "bun src/server/download.ts",
+    "apk": "bun src/server/server.ts",
     "start": "bun src/server/server.ts",
     "dev": "bun --watch src/server/server.ts",
     "test": "bun test",

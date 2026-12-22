@@ -28,8 +28,7 @@ Per provare l’app dal telefono basta la LAN. Collega PC e telefono alla stessa
 | Indirizzo di esempio | Uso |
 |---|---|
 | `http://127.0.0.1:4000/channels/` | Dashboard e API sul PC. Sul telefono, `127.0.0.1` indica il telefono stesso. |
-| `http://10.188.180.128:4000/channels/` | Download, widget e API del dispositivo tramite `DEV_HOST`. La dashboard e il registro Telegram restano esclusi da questa interfaccia. |
-| `http://10.188.180.128:4001/channels/` | Solo download, se avvii separatamente `bun run apk`. Il terminale mostra l’indirizzo effettivo. |
+| `http://10.188.180.128:4000/channels/` | Pagina statica, download, widget e API del dispositivo tramite `DEV_HOST`. Le API amministrative e il registro Telegram restano disponibili solo sul server principale. |
 | `https://belle.iliadboxos.it/channels/` | Esempio di indirizzo pubblico con proxy HTTPS. |
 
 `DEV_HOST` è l’indirizzo dell’interfaccia di rete del PC su cui Bun ascolta in aggiunta a `127.0.0.1`. Lascialo vuoto per disabilitare l’accesso LAN. `PUBLIC_URL` definisce l’indirizzo restituito da `host` e l’origine autorizzata per la dashboard esterna. Cambiare `DEV_HOST` non modifica la risposta di `host`.
@@ -157,6 +156,20 @@ Bun pubblica numero e testo nella chat privata configurata e accoda il comando p
 ## Test
 
 Per verificare il server con servizi simulati esegui `bun test` e `bun run typecheck`. Per compilare l’APK segui la [guida Android](telegram2sms/README.md#compilazione-e-test).
+
+## Pubblicazione e deploy Docker
+
+Dalla radice del progetto:
+
+| Comando | Risultato |
+|---|---|
+| `./publish.sh "Messaggio di commit"` | Registra le modifiche di Channels e invia il branch al suo upstream Git. |
+| `./deploy.sh [tag]` | Costruisce e pubblica l’immagine Docker. Il riferimento predefinito è `docker.io/andpra70/channels:latest`. |
+| `./deploy-server.sh [servizio]` | Pubblica l’immagine e aggiorna via SSH il servizio del front controller. |
+
+Per pubblicare l’immagine serve una sessione Docker autenticata sul registro. Puoi impostare `REGISTRY`, `IMAGE_NAME` e `TAG`. Per il deploy remoto i valori predefiniti sono `DEPLOY_HOST=server`, `REMOTE_FRONT_CONTROLLER=/home/andrea/podmans/front-controller` e `SERVICE_NAME=channels`. Configura prima il servizio remoto con lo stesso riferimento immagine pubblicato dallo script.
+
+Il container include il client e l’APK, ascolta sulla porta `4000` e serve il client sotto `/channels/`. Passa le credenziali al container in esecuzione tramite file di ambiente o configurazione del servizio. Imposta `PUBLIC_URL` sul dominio del proxy e lascia vuoto `DEV_HOST` nel container.
 
 ## Pubblicazione HTTPS
 

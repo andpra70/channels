@@ -1,8 +1,8 @@
 import { widgetRoutes } from "./widget";
-import { downloadApp } from "./download";
 import { Hub, matches } from "./hub";
 import { TelegramReceiver } from "./receiver";
 import express, { type ErrorRequestHandler } from "express";
+import { resolve } from "node:path";
 import { rateLimit } from "express-rate-limit";
 import nodemailer from "nodemailer";
 import { Api, GrammyError, HttpError } from "grammy";
@@ -81,7 +81,8 @@ function deliveryRoutes(send: Senders, hub?: Hub) {
   return app;
 }
 
-const errors: ErrorRequestHandler = (err, _req, res, _next) => {
+const errors: ErrorRequestHandler = (err, req, res, next) => {
+  if (res.headersSent || !req.path.startsWith("/api/")) return next(err);
   if (err instanceof MissingConfig) return res.status(503).json({error:err.message});
   if (err instanceof GrammyError) {
     const code = err.error_code;
@@ -104,8 +105,7 @@ export function deviceDevApp(hub: Hub, key: string, env: Record<string,string | 
   app.disable("x-powered-by");
   app.use("/channels/api/device", hub.deviceRoutes(key));
   app.use("/channels", widgetRoutes(env, deliveryRoutes(providers(env), hub)));
-  app.use(errors);
-  app.use(downloadApp());
+  app.use("/channels", express.static(import.meta.dir + "/../client/public"));
   return app;
 }
 
@@ -119,6 +119,7 @@ export function createApp(send: Senders, receiver = new TelegramReceiver(), hub?
   root.use("/channels", app);
   const delivery = deliveryRoutes(send, hub);
   app.use(widgetRoutes(env, delivery));
+  const publicDir = resolve(import.meta.dir, "../client/public");
   const external = publicBase(env.PUBLIC_URL);
   app.use((req, res, next) => {
     const local = ["localhost", "127.0.0.1"].includes(req.hostname);
@@ -129,9 +130,8 @@ export function createApp(send: Senders, receiver = new TelegramReceiver(), hub?
     next();
   });
   if (hub) app.use("/api/device", hub.deviceRoutes(env.DEVICE_TOKEN || ""));
-  app.get("/telegram2sms.apk", (_req,res) => {
-    res.set("Cache-Control","no-store").type("application/vnd.android.package-archive")
-      .download(import.meta.dir + "/../../telegram2sms/telegram2sms.apk");
+  app.get("/telegram2sms.apk", (_req, res) => {
+    res.set("Cache-Control", "no-store").download(resolve(publicDir, "telegram2sms.apk"));
   });
   app.use((req,res,next) => {
     const pass = env.ADMIN_PASSWORD;
@@ -140,8 +140,8 @@ export function createApp(send: Senders, receiver = new TelegramReceiver(), hub?
       return res.set("WWW-Authenticate", 'Basic realm="Channels"').sendStatus(401);
     next();
   });
+  app.use(express.static(publicDir));
   if (hub) app.get("/api/status", (_req,res) => res.set("Cache-Control","no-store").json(hub.summary()));
-  app.use(express.static(import.meta.dir + "/public"));
   app.get("/api/telegram/messages", (_req, res) => {
     res.set("Cache-Control", "no-store")
       .set("X-Telegram-Status", receiver.status)
@@ -154,6 +154,7 @@ export function createApp(send: Senders, receiver = new TelegramReceiver(), hub?
 
 if (import.meta.main) {
   const port = Number(process.env.PORT || 4000);
+  const host = process.env.HOST?.trim() || "127.0.0.1";
   const owner = process.env.TELEGRAM_CHAT_ID?.trim() || "";
   const token = process.env.TELEGRAM_BOT_TOKEN;
   const api = token ? new Api(token, {timeoutSeconds:15}) : undefined;
@@ -164,12 +165,18 @@ if (import.meta.main) {
   }, publicBase(process.env.PUBLIC_URL).href);
   const receiver = new TelegramReceiver(message => hub.receive(message));
   const controller = new AbortController();
-  const server = createApp(providers(process.env), receiver, hub, process.env).listen(port, "127.0.0.1", error => {
+  const devHost = process.env.DEV_HOST?.trim();
+  const publicUrl = publicBase(process.env.PUBLIC_URL).href;
+  console.log("Channels avviato");
+  console.log("  host: " + host);
+  console.log("  porta: " + port);
+  console.log("  dev host: " + (devHost || "disabilitato"));
+  console.log("  public url: " + publicUrl);
+  const server = createApp(providers(process.env), receiver, hub, process.env).listen(port, host, error => {
     if (error) throw error;
-    console.log("http://127.0.0.1:" + port + "/channels/");
+    console.log("http://" + host + ":" + port + "/channels/");
     if (token && process.env.TELEGRAM_RX_ENABLED !== "false") void receiver.start(token, controller.signal);
   });
-  const devHost = process.env.DEV_HOST?.trim();
   if (devHost) {
     const dev = deviceDevApp(hub, process.env.DEVICE_TOKEN || "", process.env).listen(port, devHost, error => {
       if (error) console.warn("Interfaccia di sviluppo non disponibile, verifica DEV_HOST", error.message);
